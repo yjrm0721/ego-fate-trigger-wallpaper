@@ -52,7 +52,7 @@ function EgoWallpaper(canvas, assets, env) {
   function alpha(hex, a) { const c = hexRgb(hex); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
   let CORRUPT = 0, CFRAME = 0; // 文字乱码强度（干扰时 >0）
   // 音乐律动（Wallpaper Engine 音频监听写入；没有音乐时全为 0）
-  const AUD = { level: 0, bass: 0, mid: 0, high: 0, beat: 0 };
+  const AUD = { level: 0, bass: 0, mid: 0, high: 0, beat: 0, lift: 0, spec: new Float32Array(64), peak: new Float32Array(64) };
   const GLYPHS = "#%&@$?!/\\|<>=+*0123456789ABCDEF▓▒░█";
   function corrupt(text) {
     if (CORRUPT <= 0) return text;
@@ -168,6 +168,7 @@ function EgoWallpaper(canvas, assets, env) {
     { x: 2390, y: 520, w: 260, h: 220, d: 36, depth: 0.55, style: "box", scr: "noise", seed: 15, tilt: -0.04 },
   ];
   const HERO = { x: 1076, y: SEAT_FRONT, w: 860, h: 640, d: 60, depth: 1, style: "crt", scr: "noise", seed: 21, hero: true };
+  const SPEC = { x: 26, y: 78, w: 226, h: 1300, d: 24, depth: 0.92, style: "monitor", scr: "spectrum", seed: 41 };
   const CLOCK = { x: 560, y: 650, w: 420, h: 200, d: 40, depth: 0.95, style: "monitor", scr: "clock", seed: 22 };
   const CAL = { x: 300, y: 850, w: 720, h: 560, d: 52, depth: 1, style: "monitor", scr: "calendar", seed: 23 };
   const FG = { x: 2190, y: 1170, w: 560, h: 420, d: 70, depth: 1.25, style: "crt", scr: "fg", seed: 31, tilt: 0.05 };
@@ -278,11 +279,18 @@ function EgoWallpaper(canvas, assets, env) {
         }
         c.globalAlpha = 1; break;
       }
+      case "spectrum": drawSpectrum(c, r, side, t); break;
       case "scope": {
         c.strokeStyle = dim; c.lineWidth = 1;
         for (let i = 1; i < 4; i++) { c.beginPath(); c.moveTo(r.x, r.y + r.h * i / 4); c.lineTo(r.x + r.w, r.y + r.h * i / 4); c.stroke(); }
         c.strokeStyle = glow; c.lineWidth = 2.5; c.beginPath();
+        const live = AUD.level > 0.03;
         for (let i = 0; i <= 60; i++) {
+          if (live) { // 有音乐时：用真实频谱画波形
+            const u = i / 60, v = AUD.spec[Math.min(63, Math.floor(u * 48))] * 0.42 * Math.sin(i * 1.9 + t * 9);
+            const px = r.x + u * r.w, py = r.y + r.h * (0.5 + v);
+            i ? c.lineTo(px, py) : c.moveTo(px, py); continue;
+          }
           const amp = 1 + AUD.mid * 1.6 + AUD.beat * 0.6;
           const u = i / 60, v = clamp((Math.sin(u * 12 + t * 2 + tv.seed) * 0.28 + Math.sin(u * 31 - t * 3.1) * 0.08 * (1 + AUD.high * 4)) * amp, -0.46, 0.46);
           const px = r.x + u * r.w, py = r.y + r.h * (0.5 + v);
@@ -321,6 +329,37 @@ function EgoWallpaper(canvas, assets, env) {
       case "clock": drawClock(c, r, side, t); break;
       case "calendar": drawCalendar(c, r, side, t); break;
     }
+  }
+
+  /* 左侧竖长条频谱：低音在下、高音在上，每条从左往右伸长，末端带回落的峰值块 */
+  function drawSpectrum(c, r, side, t) {
+    const pal = PAL[side], rows = 46, rh = r.h / rows, bh = Math.max(3, rh * 0.62);
+    const seg = 9, gap = 3, maxW = r.w - 20, live = AUD.level > 0.03;
+    const hi = side === "A" ? pal.acc2 : "#ffffff";
+    for (let i = 0; i < rows; i++) {
+      const bin = Math.min(63, Math.floor((i / rows) * 56));
+      let v;
+      if (CORRUPT > 0.3) v = hash(Math.floor(t * 20) + i) > 0.4 ? 1 : hash(i + t) * 0.3;     // 被干扰：频谱乱爆
+      else if (live) v = AUD.spec[bin];
+      else v = 0.07 + 0.05 * (0.5 + 0.5 * Math.sin(t * 1.3 + i * 0.33)) + 0.03 * hash(Math.floor(t * 6) + i); // 待机
+      const y = r.y + r.h - (i + 1) * rh + (rh - bh) / 2;
+      const n = Math.max(1, Math.round((v * maxW) / (seg + gap)));
+      for (let k = 0; k < n; k++) {
+        const f = (k * (seg + gap)) / maxW;
+        c.fillStyle = f < 0.6 ? pal.glow : f < 0.85 ? pal.acc : hi;
+        c.globalAlpha = 0.55 + 0.45 * (k / n);
+        c.fillRect(r.x + 10 + k * (seg + gap), y, seg, bh);
+      }
+      c.globalAlpha = 1;
+      if (live) { // 峰值块
+        const pk = AUD.peak[bin];
+        c.fillStyle = hi; c.fillRect(r.x + 10 + pk * maxW, y, 4, bh);
+      }
+    }
+    c.fillStyle = pal.textDim; c.font = `700 14px ${F_MONO}`; c.textBaseline = "alphabetic";
+    tracked(c, "20K", r.x + 10, r.y + 18, 2); tracked(c, "20HZ", r.x + 10, r.y + r.h - 6, 2);
+    tracked(c, live ? "LIVE" : "IDLE", r.x + r.w - 10, r.y + 18, 2, "right");
+    c.fillStyle = live ? pal.acc : pal.textDim; c.fillRect(r.x + r.w - 62, r.y + 8, 8, 8);
   }
 
   function fourStar(c, x, y, R, r, color) {
@@ -421,7 +460,9 @@ function EgoWallpaper(canvas, assets, env) {
   /* 人物身后的刻度环（以四芒星为中心） */
   function drawRing(c, side, t) {
     const pal = PAL[side], [cx, cy] = STAR;
-    c.save(); c.translate(cx, cy);
+    const pulse = 1 + AUD.bass * 0.07 + AUD.beat * 0.05;      // 随低音跳动
+    c.save(); c.translate(cx, cy); c.scale(pulse, pulse);
+    if (AUD.level > 0.03) { c.strokeStyle = alpha(pal.glow, 0.15 + 0.5 * AUD.beat + 0.25 * AUD.bass); c.lineWidth = 3 + 8 * AUD.beat; c.beginPath(); c.arc(0, 0, 485, 0, Math.PI * 2); c.stroke(); }
     c.strokeStyle = alpha(pal.acc, 0.18); c.lineWidth = 2;
     c.beginPath(); c.arc(0, 0, 470, 0, Math.PI * 2); c.stroke();
     c.lineWidth = 10; c.strokeStyle = alpha(pal.glow, 0.22);
@@ -510,7 +551,7 @@ function EgoWallpaper(canvas, assets, env) {
     const cols = side === "A" ? [pal.acc2, pal.acc, "#ffffff"] : [pal.acc, pal.glow, "#ffd2cc"];
     for (let i = 0; i < PARTS.length; i++) {
       const p = PARTS[i]; if (p.front !== front) continue;
-      const y = 1000 - ((p.y0 + t * p.sp) % 1050) + 40;           // 从下往上飘
+      const y = 1000 - ((p.y0 + (t + AUD.lift) * p.sp) % 1050) + 40;           // 从下往上飘
       const x = p.x + Math.sin(t * 0.4 + p.ph) * 18;
       const life = smooth(1040, 900, y) * smooth(60, 220, y);      // 底部淡入、顶部淡出
       const tw = 0.45 + 0.55 * Math.max(0, Math.sin(t * (1.3 + p.col) + p.ph));
@@ -607,7 +648,7 @@ function EgoWallpaper(canvas, assets, env) {
       tracked(c, fu < 1.9 ? "SCANNING" : "LOCK", ox + bx - 4, gy - bx - 8, 3, "right");
     }
     // 中间的星：跟胸口核心同步呼吸
-    const sb = Math.pow(0.5 + 0.5 * Math.sin(t * 1.4), 1.6);
+    const sb = Math.min(1.4, Math.pow(0.5 + 0.5 * Math.sin(t * 1.4), 1.6) + AUD.beat * 0.8 + AUD.bass * 0.3);
     fourStar(c, ox, gy, R * (0.36 + 0.1 * sb), R * 0.09, pal.acc);
     if (sb > 0.3) { c.save(); c.globalAlpha = (sb - 0.3) * 0.5; fourStar(c, ox, gy, R * (0.5 + 0.12 * sb), R * 0.11, pal.acc); c.restore(); }
     // ?（只有里）
@@ -715,6 +756,7 @@ function EgoWallpaper(canvas, assets, env) {
     TVS.filter((v) => v.depth < 0.5).forEach((v) => drawTV(c, v, side, t));
     drawRing(c, side, t);
     TVS.filter((v) => v.depth >= 0.5).forEach((v) => drawTV(c, v, side, t));
+    drawTV(c, SPEC, side, t);
     drawMasthead(c, side, t);
     drawTitle(c, side, t, fx);
     drawTV(c, CLOCK, side, t);
@@ -774,6 +816,28 @@ function EgoWallpaper(canvas, assets, env) {
   planNext(true); D.nextAmbient = rnd(...CFG.ambientGap);
 
   // 每帧推进状态，返回本帧的干扰参数
+  // 音乐律动：Wallpaper Engine 每秒约 30 次传来 128 个频谱值（左右声道各 64）
+  let gainPeak = 0.1, bassAvg = 0.05, lastBeatT = -99;
+  const RAW = new Float32Array(64);
+  let feedAge = 99;
+  function feedAudio(arr, nowSec) {
+    feedAge = 0;
+    if (!CFG.audioReact) { AUD.level = AUD.bass = AUD.mid = AUD.high = 0; AUD.spec.fill(0); return; }
+    let mx = 0;
+    for (let i = 0; i < 64; i++) { const v = (Math.min(1.5, arr[i]) + Math.min(1.5, arr[i + 64])) / 2; RAW[i] = v; if (v > mx) mx = v; }
+    gainPeak = Math.max(mx, gainPeak * 0.996);                // 自动增益：按最近的最大音量放大
+    const g = 1 / Math.max(0.06, gainPeak);
+    let sb = 0, sm = 0, sh = 0, sl = 0;
+    for (let i = 0; i < 64; i++) {
+      const v = Math.min(1, Math.pow(RAW[i] * g, 0.7) * (1.05 + (i / 64) * 0.9)); // 压缩动态 + 补偿高频（高频能量天然偏小）
+      AUD.spec[i] = v > AUD.spec[i] ? v : AUD.spec[i] * 0.8 + v * 0.2; // 快起慢落
+      sl += AUD.spec[i]; if (i < 6) sb += AUD.spec[i]; else if (i < 25) sm += AUD.spec[i]; else sh += AUD.spec[i];
+    }
+    AUD.bass = sb / 6; AUD.mid = sm / 19; AUD.high = sh / 39; AUD.level = mx < 0.004 ? 0 : sl / 64;
+    let rb = 0; for (let i = 0; i < 6; i++) rb += RAW[i] * g; rb /= 6;
+    bassAvg += (rb - bassAvg) * 0.06;
+    if (rb > bassAvg * 1.28 + 0.06 && nowSec - lastBeatT > 0.2) { lastBeatT = nowSec; onBeat(Math.min(1, (rb - bassAvg) / (bassAvg + 0.15))); }
+  }
   let beatFlashT = -99, lastBeatAttack = -99;
   function onBeat(strength) {
     if (!CFG.audioReact) return;
@@ -786,6 +850,10 @@ function EgoWallpaper(canvas, assets, env) {
   }
   function direct(dt) {
     AUD.beat *= Math.pow(0.02, dt);                          // 节拍光感约 0.25 秒衰减
+    AUD.lift += dt * (AUD.beat * 6 + AUD.level * 1.2);       // 重拍时碎片加速上冲
+    feedAge += dt;
+    if (feedAge > 0.5) { AUD.level *= 0.9; AUD.bass *= 0.9; AUD.mid *= 0.9; AUD.high *= 0.9; for (let i = 0; i < 64; i++) AUD.spec[i] *= 0.9; } // 没有音频数据时慢慢归零
+    for (let i = 0; i < 64; i++) AUD.peak[i] = Math.max(AUD.spec[i], AUD.peak[i] - dt * 0.35);
     D.clock += dt * CFG.speed;
     const c = D.clock, st = { g: 0, altP: 0, altMix: 0, crt: -1, repairY: -1, residual: 0, attacker: other(D.ruler), ruler: D.ruler, seed: D.seed, phase: D.phase };
     if (D.phase === "calm") {
@@ -1012,6 +1080,7 @@ function EgoWallpaper(canvas, assets, env) {
     W, H, D, CFG, AUD, PAL,
     frame, step: direct, onBeat,
     setCamera(c) { camera = c; },
+    feedAudio,
     setAudio(a) { AUD.level = a.level; AUD.bass = a.bass; AUD.mid = a.mid; AUD.high = a.high; },
     render(t, side) { // 静态渲染（测试用）
       ctx.save(); ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);

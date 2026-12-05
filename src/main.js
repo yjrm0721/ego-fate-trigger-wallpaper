@@ -28,25 +28,9 @@
   if (Q.has("sfx")) sfx.setEnabled(true);
   window.EGO = wp; window.EGO_SFX = sfx; // 方便在控制台调试
 
-  /* ---------- 跟随音乐律动（Wallpaper Engine 把正在播放的声音频谱传进来） ---------- */
-  let bassAvg = 0.05, lastBeat = 0;
-  const A = { level: 0, bass: 0, mid: 0, high: 0 };
+  /* ---------- 跟随音乐律动（Wallpaper Engine 把电脑正在播放的声音频谱传进来；自动增益与节拍检测在核心里） ---------- */
   if (window.wallpaperRegisterAudioListener) {
-    window.wallpaperRegisterAudioListener((arr) => {
-      if (!wp.CFG.audioReact) { wp.setAudio({ level: 0, bass: 0, mid: 0, high: 0 }); return; }
-      const band = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += Math.min(1, arr[i]) + Math.min(1, arr[i + 64]); return s / ((b - a) * 2); };
-      const bass = band(0, 6), mid = band(8, 30), high = band(32, 64), level = band(0, 64);
-      const k = 0.35; // 平滑
-      A.bass += (bass - A.bass) * k; A.mid += (mid - A.mid) * k; A.high += (high - A.high) * k; A.level += (level - A.level) * k;
-      wp.setAudio(A);
-      // 简单的节拍检测：低频突然高于近期平均
-      bassAvg += (bass - bassAvg) * 0.05;
-      const now = performance.now();
-      if (bass > bassAvg * 1.35 + 0.04 && now - lastBeat > 180) {
-        lastBeat = now;
-        wp.onBeat(Math.min(1, (bass - bassAvg) / (bassAvg + 0.08)));
-      }
-    });
+    window.wallpaperRegisterAudioListener((arr) => wp.feedAudio(arr, performance.now() / 1000));
   }
 
   /* ---------- Wallpaper Engine 设置面板 ---------- */
