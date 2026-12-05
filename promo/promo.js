@@ -85,7 +85,7 @@ const SHOTS = [
   [49, { x: 1500, y: 520, z: 2.3 }, { x: 1500, y: 480, z: 2.4 }],   // 红色核心
   [53, { x: 640, y: 1060, z: 2.1 }, { x: 680, y: 1040, z: 2.2 }],   // 被划掉的日期
   [57, { x: 2160, y: 520, z: 2.2 }, { x: 2140, y: 520, z: 2.35 }],  // 屏幕里的另一个自己
-  [61, { x: 1400, y: 700, z: 1.15 }, C0],                        // 里·全景拉回
+  [61, { x: 480, y: 980, z: 2.2 }, { x: 480, y: 470, z: 2.2 }],   // 左侧频谱：沿着显示器向上摇
   [65, C0, { x: 1300, y: 720, z: 1.05 }],                        // 反攻
   [75, { x: 1300, y: 720, z: 1.05 }, { x: 1400, y: 700, z: 1.12 }], // 信息卡背景
   [96, C0, { x: W / 2, y: H / 2, z: 1.05 }],                     // 逼近
@@ -118,7 +118,7 @@ const CAPS = [
   [49.3, 52.8, "核心转为红光", "CORE OVERRIDE"],
   [53.3, 56.8, "今天被划掉", "TODAY, ERASED"],
   [57.3, 60.8, "屏幕里的另一个自己", "THE OTHER SELF, ON SCREEN"],
-  [61.3, 64.8, "两个人格 · 互相夺舍", "TWO PERSONAS  ·  ONE BODY"],
+  [61.3, 64.8, "跟随音乐律动 · 实时频谱", "AUDIO-REACTIVE  ·  LIVE SPECTRUM", "R"],
   [66.3, 69.8, "被赶下台的一方会反攻", "THE EXILED PERSONA FIGHTS BACK"],
   [70.3, 74.6, "统治方修复被破坏的数据", "THE RULER RESTORES INTEGRITY"],
   [97.0, 104.0, "表正在逼近", "FRONT PERSONA CLOSING IN"],
@@ -135,7 +135,7 @@ function drawCaption(c, tau, side, pal) {
   const [s, e, cn, en] = cap, u = tau - s, out = e - tau;
   const inK = eo(u / 0.35), outK = out < 0.25 ? out / 0.25 : 1;
   const glitchK = u < 0.3 ? 1 - u / 0.3 : out < 0.2 ? 1 - out / 0.2 : 0;
-  const x = 96, y = 930, f = Math.floor(tau * 30);
+  const x = cap[4] === "R" ? 900 : 96, y = 930, f = Math.floor(tau * 30); // "R"：放到右侧，避免挡住画面主体
   c.save(); c.globalAlpha = outK;
   // 半透明底条 + 竖向亮条
   const wBar = 980 * inK;
@@ -292,6 +292,16 @@ function drawEndCard(c, tau, PAL, logo) {
   let tauNow = 0;
   const wp = EgoWallpaper(cv, assets, { createCanvas: (w, h) => createCanvas(w, h), now: () => new Date(baseDate + tauNow * 1000), initialSide: "A", config: { glitchScale: 1 } });
   const PAL = wp.PAL;
+  // 音乐频谱（由 spectrum.py 生成），按帧喂给壁纸，让频谱显示器和律动效果跟着《二重身》动
+  const SPECF = path.join(__dirname, "promo_spec30.json");
+  const SPEC = fs.existsSync(SPECF) ? JSON.parse(fs.readFileSync(SPECF, "utf8")) : null;
+  let lastFi = -1;
+  const feed = (tau) => {
+    if (!SPEC) return;
+    const fi = Math.min(SPEC.length - 1, Math.floor(tau * 30));
+    if (fi !== lastFi) { lastFi = fi; const f = SPEC[fi]; wp.feedAudio(f.concat(f), tau); }
+    wp.audioTick(1 / FPS);
+  };
   const logoT = (() => { const t = createCanvas(assets.logo.width, assets.logo.height), x = t.getContext("2d"); x.drawImage(assets.logo, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = PAL.A.text; x.fillRect(0, 0, t.width, t.height); return t; })();
 
   if (outFile.endsWith(".png")) { // 调试：渲染若干单帧（tStart 可用逗号分隔多个时刻）
@@ -307,8 +317,10 @@ function drawEndCard(c, tau, PAL, logo) {
     "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", outFile], { stdio: ["pipe", "inherit", "inherit"] });
   const log = [];
   const n0 = Math.round(tStart * FPS), n1 = Math.round(tEnd * FPS);
+  for (let n = Math.max(0, n0 - 6 * FPS); n < n0; n++) feed(n / FPS); // 预热 6 秒，让分段渲染的自动增益和峰值状态连续
   for (let n = n0; n < n1; n++) {
     const tau = n / FPS; tauNow = tau;
+    feed(tau);
     const st = director(tau);
     if (tau < 4.5) { drawColdOpen(c, tau, PAL.A); }
     else if (tau >= BLACK0 && tau < BLACK1) { drawBlackout(c, tau, PAL); }

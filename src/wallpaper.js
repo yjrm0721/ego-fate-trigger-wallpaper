@@ -838,6 +838,13 @@ function EgoWallpaper(canvas, assets, env) {
     bassAvg += (rb - bassAvg) * 0.06;
     if (rb > bassAvg * 1.28 + 0.06 && nowSec - lastBeatT > 0.2) { lastBeatT = nowSec; onBeat(Math.min(1, (rb - bassAvg) / (bassAvg + 0.15))); }
   }
+  function audioTick(dt) { // 律动状态随时间衰减（导演每帧调用；宣传片渲染时单独调用）
+    AUD.beat *= Math.pow(0.02, dt);                          // 节拍光感约 0.25 秒衰减
+    AUD.lift += dt * (AUD.beat * 6 + AUD.level * 1.2);       // 重拍时碎片加速上冲
+    feedAge += dt;
+    if (feedAge > 0.5) { AUD.level *= 0.9; AUD.bass *= 0.9; AUD.mid *= 0.9; AUD.high *= 0.9; for (let i = 0; i < 64; i++) AUD.spec[i] *= 0.9; } // 没有音频数据时慢慢归零
+    for (let i = 0; i < 64; i++) AUD.peak[i] = Math.max(AUD.spec[i], AUD.peak[i] - dt * 0.35);
+  }
   let beatFlashT = -99, lastBeatAttack = -99;
   function onBeat(strength) {
     if (!CFG.audioReact) return;
@@ -849,11 +856,7 @@ function EgoWallpaper(canvas, assets, env) {
     }
   }
   function direct(dt) {
-    AUD.beat *= Math.pow(0.02, dt);                          // 节拍光感约 0.25 秒衰减
-    AUD.lift += dt * (AUD.beat * 6 + AUD.level * 1.2);       // 重拍时碎片加速上冲
-    feedAge += dt;
-    if (feedAge > 0.5) { AUD.level *= 0.9; AUD.bass *= 0.9; AUD.mid *= 0.9; AUD.high *= 0.9; for (let i = 0; i < 64; i++) AUD.spec[i] *= 0.9; } // 没有音频数据时慢慢归零
-    for (let i = 0; i < 64; i++) AUD.peak[i] = Math.max(AUD.spec[i], AUD.peak[i] - dt * 0.35);
+    audioTick(dt);
     D.clock += dt * CFG.speed;
     const c = D.clock, st = { g: 0, altP: 0, altMix: 0, crt: -1, repairY: -1, residual: 0, attacker: other(D.ruler), ruler: D.ruler, seed: D.seed, phase: D.phase };
     if (D.phase === "calm") {
@@ -1080,7 +1083,7 @@ function EgoWallpaper(canvas, assets, env) {
     W, H, D, CFG, AUD, PAL,
     frame, step: direct, onBeat,
     setCamera(c) { camera = c; },
-    feedAudio,
+    feedAudio, audioTick,
     setAudio(a) { AUD.level = a.level; AUD.bass = a.bass; AUD.mid = a.mid; AUD.high = a.high; },
     render(t, side) { // 静态渲染（测试用）
       ctx.save(); ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);

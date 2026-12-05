@@ -14,3 +14,6 @@
 node_modules/
 __pycache__/
 *.wav
+
+# 由音乐生成的频谱数据（重新生成：python promo/spectrum.py）
+promo/promo_spec30.json

@@ -46,7 +46,7 @@ FATE TRIGGER // UNIT EGO-04
 ✦ 技术：纯 HTML5 Canvas 2D · 轴测电视墙 · 夺舍状态机 · 全屏干扰合成 · 跟随音乐律动
 ✦ 风格：俄国构成主义 × 瑞士平面排版 × 故障艺术（Glitch）
 ✦ 在线预览：yjrm0721.github.io/ego-fate-trigger-wallpaper
-✦ 壁纸：Wallpaper Engine 创意工坊 [链接]
+✦ 壁纸：Wallpaper Engine 创意工坊 steamcommunity.com/sharedfiles/filedetails/?id=3851105008
 ✦ 源码：github.com/yjrm0721/ego-fate-trigger-wallpaper（CC BY-NC 4.0，二次创作请注明来源）
 ✦ 制作协助：代码、渲染与发布资料由 Claude（Anthropic）协助完成
 ✦ 备注：Logo 与角色版权归《命运扳机》官方所有；本作品仅供交流学习，不做商用

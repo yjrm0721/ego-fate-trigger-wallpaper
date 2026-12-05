@@ -7,7 +7,7 @@
 作者：夜寂·入梦
 
 - 宣传视频：B 站 [链接]
-- 创意工坊：[链接]
+- 创意工坊：https://steamcommunity.com/sharedfiles/filedetails/?id=3851105008
 - 在线预览：https://yjrm0721.github.io/ego-fate-trigger-wallpaper/
 
 ![预览](发布资料/B站封面.png)
