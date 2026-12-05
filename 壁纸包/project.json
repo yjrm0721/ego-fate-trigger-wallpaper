@@ -1,0 +1,68 @@
+{
+  "file": "index.html",
+  "title": "EGO // FATE TRIGGER — 表里切换",
+  "type": "web",
+  "preview": "preview.jpg",
+  "description": "命运扳机同人动态壁纸。两个人格以电子干扰互相夺舍：白天表（EGO）占优，夜晚里（EGO?）占优。纯 Canvas 2D 实时渲染。",
+  "tags": [
+    "Anime",
+    "Game"
+  ],
+  "general": {
+    "supportsaudioprocessing": true,
+    "properties": {
+      "sfx": {
+        "order": 1,
+        "text": "夺舍干扰音效",
+        "type": "bool",
+        "value": false
+      },
+      "sfxvolume": {
+        "order": 2,
+        "text": "音效音量",
+        "type": "slider",
+        "min": 0,
+        "max": 100,
+        "value": 50,
+        "condition": "sfx.value == true"
+      },
+      "audioreact": {
+        "order": 3,
+        "text": "跟随音乐律动",
+        "type": "bool",
+        "value": true
+      },
+      "beatattack": {
+        "order": 4,
+        "text": "强拍时可能触发入侵",
+        "type": "bool",
+        "value": false,
+        "condition": "audioreact.value == true"
+      },
+      "freq": {
+        "order": 5,
+        "text": "入侵频率（%）",
+        "type": "slider",
+        "min": 25,
+        "max": 400,
+        "value": 100
+      },
+      "daystart": {
+        "order": 6,
+        "text": "白天开始（时）",
+        "type": "slider",
+        "min": 0,
+        "max": 23,
+        "value": 6
+      },
+      "nightstart": {
+        "order": 7,
+        "text": "夜晚开始（时）",
+        "type": "slider",
+        "min": 0,
+        "max": 23,
+        "value": 18
+      }
+    }
+  }
+}
